@@ -142,3 +142,38 @@ TEST_CASE(
     pushRecognisableBlock(io, 2, 128, 3.0f);
     CHECK(io.bus().ring(0)->availableToRead() == 128);
 }
+
+// --- fable-review D2: stop() must still tear down after a device error ------
+
+namespace rta::platform {
+/// Lifecycle seam: puts AudioIo in the "start() succeeded" state without
+/// opening a device (start() would need real hardware).
+struct AudioIoTestAccess {
+    static void markStarted(AudioIo& io) {
+        io.attached_.store(true);
+        io.running_.store(true);
+    }
+    static bool attached(const AudioIo& io) { return io.attached_.load(); }
+};
+}  // namespace rta::platform
+
+TEST_CASE("stop() after a device error still detaches; a second stop is a no-op",
+          "[audio_io][d2]") {
+    using rta::platform::AudioIoTestAccess;
+    AudioIo io;
+    FakeAudioIODevice fake(48000.0, 256, 2, 2);
+    io.audioDeviceAboutToStart(&fake);
+    AudioIoTestAccess::markStarted(io);
+    REQUIRE(io.isRunning());
+
+    io.audioDeviceError("simulated cable pull");
+    CHECK_FALSE(io.isRunning());
+    CHECK(AudioIoTestAccess::attached(io));  // error alone must not detach
+
+    io.stop();
+    CHECK_FALSE(AudioIoTestAccess::attached(io));
+    CHECK_FALSE(io.bus().isActive());
+
+    io.stop();  // idempotent
+    CHECK_FALSE(AudioIoTestAccess::attached(io));
+}

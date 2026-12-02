@@ -86,6 +86,16 @@ void OutputEngine::armSource() noexcept {
 }
 
 void OutputEngine::disarmSource() noexcept {
+    // publishedIdle_ is only rewritten at the END of a callback block, so a
+    // block already in flight when arm+disarm+setSource land would leave a
+    // stale `true` while render() still visits slot_ (fable-review D5).
+    // Retract it here when we actually end an armed window; the callback
+    // re-publishes `true` once it has seen armed_==false and the master gate
+    // is Idle. Ordered before the armed_ release so any reader that sees
+    // !armed also sees the retraction.
+    if (armed_.load(std::memory_order_relaxed)) {
+        publishedIdle_.store(false, std::memory_order_relaxed);
+    }
     armed_.store(false, std::memory_order_release);
 }
 

@@ -34,6 +34,11 @@ bool AudioIo::start() {
         return true;
     }
 
+    // A device error clears running_ but leaves us attached (fable-review D2):
+    // release the dead session before opening a new one, so the callback is
+    // never registered twice and bus_/output_ are never left armed.
+    detach();
+
     // Switch device type first if the desired one differs from what is
     // currently selected. JUCE opens a device of the new type synchronously,
     // or silently keeps the current one if the requested type is not
@@ -62,15 +67,23 @@ bool AudioIo::start() {
     // If the device is already running, audioDeviceAboutToStart() fires
     // before this call returns.
     deviceManager_.addAudioCallback(this);
+    attached_.store(true, std::memory_order_release);
     running_.store(true, std::memory_order_release);
     return true;
 }
 
 void AudioIo::stop() {
-    // Exchange-and-check: tear down exactly once even if stop() is called
-    // twice, or the device already died under us (audioDeviceError() also
-    // clears running_ from the device thread).
-    if (!running_.exchange(false, std::memory_order_acq_rel)) {
+    // running_ may already be false because audioDeviceError() cleared it
+    // from the device thread; the callback is still registered and the
+    // device still open in that case (fable-review D2), so teardown is gated
+    // on attached_ (message thread only), not on running_.
+    running_.store(false, std::memory_order_release);
+    detach();
+}
+
+void AudioIo::detach() {
+    // Tear down exactly once even if called twice (stop() then ~AudioIo()).
+    if (!attached_.exchange(false, std::memory_order_acq_rel)) {
         return;
     }
 

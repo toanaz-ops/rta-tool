@@ -309,3 +309,26 @@ TEST_CASE("OutputEngine: prepare() at a new rate bumps outputEpoch and disarms; 
     }
     CHECK(resumedNonzero);
 }
+
+TEST_CASE("OutputEngine: arm then disarm before any block is not quiescent until the callback publishes Idle (fable-review D5)") {
+    OutputEngine engine;
+    engine.prepare(kFs, 1);
+    REQUIRE(engine.setSource(Oscillator(kFs, 1000.0, -6.0)));
+    REQUIRE(engine.routeOutput(0, true));
+
+    // Models arm+disarm landing inside one callback block: no block has
+    // published since, so the pre-arm "idle" reading is stale and must not
+    // let setSource() swap the slot under a render() that may be reading it.
+    engine.armSource();
+    engine.disarmSource();
+    CHECK_FALSE(engine.sourceIsQuiescent());
+    CHECK_FALSE(engine.setSource(Oscillator(kFs, 2000.0, -6.0)));
+
+    // The callback re-proves idle: the block that sees armed==false and a
+    // master gate that has fallen to Idle publishes it again.
+    std::vector<float> buf(480, 0.0f);
+    float* ptrs[] = {buf.data()};
+    for (int i = 0; i < 4 && !engine.sourceIsQuiescent(); ++i) engine.render(ptrs, 1, 480);
+    CHECK(engine.sourceIsQuiescent());
+    CHECK(engine.setSource(Oscillator(kFs, 2000.0, -6.0)));
+}
