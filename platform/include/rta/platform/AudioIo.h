@@ -168,6 +168,9 @@ public:
     void audioDeviceError(const juce::String& errorMessage) override;
 
 private:
+    friend struct AudioIoTestAccess;  // lifecycle seam for device-free tests
+
+    void detach();
     void recordFault(Fault::Kind kind, const std::string& message);
 
     juce::AudioDeviceManager deviceManager_;
@@ -175,6 +178,10 @@ private:
     OutputEngine output_;
 
     std::atomic<bool> running_{false};
+    // Callback registered + device opened by start(). Message thread only;
+    // unlike running_ it survives audioDeviceError(), so stop() and the
+    // destructor still tear down after a device fault.
+    std::atomic<bool> attached_{false};
 
     juce::String desiredDeviceType_;
     juce::String desiredDeviceName_;

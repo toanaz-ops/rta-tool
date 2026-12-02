@@ -185,6 +185,13 @@ a proof rather than a hope:
 3. `armSource()` stores `armed_ = true` with **release**. The callback loads
    `armed_` with **acquire** once per block, first among its output-side
    reads; only then does it drive the master gate on and visit the slot.
+4. `disarmSource()` stores `armed_ = false` (seq_cst), then reads the
+   callback's block counter (odd = a block is in flight). If one is, it
+   retracts `publishedIdle_ = false`: a block already running when arm,
+   disarm and `setSource()` all land inside it would otherwise leave the
+   stale pre-arm `true` while the callback visits the slot. The callback
+   publishes `true` again only after a block that sees `armed_ == false` with
+   the master gate `Idle`. With no callback running nothing changes.
 
 Release/acquire on (1) orders the message thread's writes after the audio
 thread's last reads; release/acquire on (3) orders the audio thread's first

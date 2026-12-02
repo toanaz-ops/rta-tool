@@ -291,10 +291,12 @@ TEST_CASE("OutputEngine: prepare() at a new rate bumps outputEpoch and disarms; 
     engine.render(stalePtrs, 1, 64);
     for (float s : staleBuf) CHECK(s == 0.0f);
 
-    // Recovery: disarm, quiescence follows immediately (the gates were
-    // already Idle from prepare()), then setSource() succeeds and playback
-    // resumes.
+    // Recovery: disarm, quiescence follows once the next block re-publishes
+    // Idle (the gates were already Idle from prepare(); disarm retracts the
+    // flag until the callback has seen armed==false -- fable-review D5), then
+    // setSource() succeeds and playback resumes.
     engine.disarmSource();
+    engine.render(stalePtrs, 1, 64);
     CHECK(engine.sourceIsQuiescent());
     REQUIRE(engine.setSource(Oscillator(96000.0, 1000.0, -6.0)));
     REQUIRE(engine.routeOutput(0, true));
@@ -308,4 +310,48 @@ TEST_CASE("OutputEngine: prepare() at a new rate bumps outputEpoch and disarms; 
         if (std::abs(resumed[i]) > 1e-4f) resumedNonzero = true;
     }
     CHECK(resumedNonzero);
+}
+
+namespace rta::platform {
+/// Test seam: pretends the callback is mid-block (odd counter).
+struct OutputEngineTestAccess {
+    static void setBlockInFlight(OutputEngine& e, bool inFlight) {
+        e.blockSeq_.store(inFlight ? 1U : 0U);
+    }
+};
+}  // namespace rta::platform
+
+TEST_CASE("OutputEngine: disarm during a block in flight retracts the idle flag until the callback re-publishes it (fable-review D5)") {
+    using rta::platform::OutputEngineTestAccess;
+    OutputEngine engine;
+    engine.prepare(kFs, 1);
+    REQUIRE(engine.setSource(Oscillator(kFs, 1000.0, -6.0)));
+    REQUIRE(engine.routeOutput(0, true));
+
+    // arm + disarm + setSource landing inside one callback block: the idle
+    // reading published before the block is stale and must not let
+    // setSource() swap the slot under a render() that may be reading it.
+    OutputEngineTestAccess::setBlockInFlight(engine, true);
+    engine.armSource();
+    engine.disarmSource();
+    CHECK_FALSE(engine.sourceIsQuiescent());
+    CHECK_FALSE(engine.setSource(Oscillator(kFs, 2000.0, -6.0)));
+    OutputEngineTestAccess::setBlockInFlight(engine, false);
+
+    // The next block sees armed==false with the master gate Idle and
+    // publishes it again.
+    std::vector<float> buf(480, 0.0f);
+    float* ptrs[] = {buf.data()};
+    engine.render(ptrs, 1, 480);
+    CHECK(engine.sourceIsQuiescent());
+    CHECK(engine.setSource(Oscillator(kFs, 2000.0, -6.0)));
+}
+
+TEST_CASE("OutputEngine: with no callback running, disarm leaves the engine quiescent") {
+    OutputEngine engine;
+    engine.prepare(kFs, 1);
+    REQUIRE(engine.setSource(Oscillator(kFs, 1000.0, -6.0)));
+    engine.armSource();
+    engine.disarmSource();
+    CHECK(engine.sourceIsQuiescent());
 }

@@ -86,7 +86,18 @@ void OutputEngine::armSource() noexcept {
 }
 
 void OutputEngine::disarmSource() noexcept {
-    armed_.store(false, std::memory_order_release);
+    // Dekker handshake with render() (fable-review D5): publishedIdle_ is only
+    // rewritten at the END of a callback block, so a block already in flight
+    // when arm, disarm and setSource() land would leave a stale `true` while
+    // render() still visits slot_. Store armed_=false first, then look at the
+    // block counter (both seq_cst): either a later block sees armed_==false,
+    // or we see a block in flight and retract the idle flag until the
+    // callback re-publishes it (armed_==false with the master gate Idle).
+    // With no callback running the counter is even and nothing changes.
+    armed_.store(false, std::memory_order_seq_cst);
+    if ((blockSeq_.load(std::memory_order_seq_cst) & 1U) != 0U) {
+        publishedIdle_.store(false, std::memory_order_release);
+    }
 }
 
 bool OutputEngine::routeOutput(int outputChannel, bool active) noexcept {
@@ -132,7 +143,9 @@ void OutputEngine::render(float* const* output, int numOutputChannels, int numSa
 
     // First among the output-side reads (record sec.4 point 3): the whole
     // block's behaviour hangs off this one acquire load.
-    const bool armedNow = armed_.load(std::memory_order_acquire);
+    // seq_cst: pairs with disarmSource()'s store/blockSeq_ load (D5).
+    const BlockScope scope(blockSeq_);
+    const bool armedNow = armed_.load(std::memory_order_seq_cst);
     const bool epochOk =
         slotEpoch_.load(std::memory_order_relaxed) == outputEpoch_.load(std::memory_order_relaxed);
     const bool wantsPlaying = armedNow && epochOk;
