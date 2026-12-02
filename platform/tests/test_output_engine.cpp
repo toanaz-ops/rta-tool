@@ -291,10 +291,12 @@ TEST_CASE("OutputEngine: prepare() at a new rate bumps outputEpoch and disarms; 
     engine.render(stalePtrs, 1, 64);
     for (float s : staleBuf) CHECK(s == 0.0f);
 
-    // Recovery: disarm, quiescence follows immediately (the gates were
-    // already Idle from prepare()), then setSource() succeeds and playback
-    // resumes.
+    // Recovery: disarm, quiescence follows once the next block re-publishes
+    // Idle (the gates were already Idle from prepare(); disarm retracts the
+    // flag until the callback has seen armed==false -- fable-review D5), then
+    // setSource() succeeds and playback resumes.
     engine.disarmSource();
+    engine.render(stalePtrs, 1, 64);
     CHECK(engine.sourceIsQuiescent());
     REQUIRE(engine.setSource(Oscillator(96000.0, 1000.0, -6.0)));
     REQUIRE(engine.routeOutput(0, true));
