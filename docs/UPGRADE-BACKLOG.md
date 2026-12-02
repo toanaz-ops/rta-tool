@@ -2,7 +2,7 @@
 
 *Each item here is a feature the owner has explicitly chosen NOT to build in the
 current version, with the reason and the trigger for revisiting it. This is not
-`HUMAN-QA-QUEUE.md` (open questions) and not a lane in the master plan (scoped
+the internal owner-question queue (open questions) and not a lane in the master plan (scoped
 work): it is decided-but-deferred. When an item is picked up, it becomes a lane
 or a record amendment and its line here is struck with the commit that does so.*
 

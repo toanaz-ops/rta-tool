@@ -21,9 +21,9 @@ For each guard test the change could touch: the mutation that made it RED, the r
 List each one and why. "None" is an acceptable answer only if true.
 
 ## Owner decisions this PR does NOT make
-Reference `docs/HUMAN-QA-QUEUE.md` items; defaults chosen are named, not silent.
+Reference the internal owner-question queue items; defaults chosen are named, not silent.
 
 ## Docs
-- [ ] `docs/HANDOFF.md` top section updated with commit hashes + tallies
+- [ ] internal handoff updated (it lives outside this public repository)
 - [ ] roadmap row in `docs/plans/MASTER-EXECUTION-PLAN.md` updated if a phase/wave changed state
-- [ ] `memory/` lesson written if one was paid for
+- [ ] internal memory lesson written if one was paid for (outside this public repository)
