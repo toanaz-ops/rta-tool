@@ -80,6 +80,18 @@ public:
 private:
     static constexpr double kPlaceholderSampleRate = 48000.0;
 
+    /// Odd while render() is inside a block (audio thread only writes).
+    struct BlockScope {
+        explicit BlockScope(std::atomic<std::uint32_t>& seq) noexcept : seq_(seq) {
+            seq_.fetch_add(1, std::memory_order_seq_cst);
+        }
+        ~BlockScope() { seq_.fetch_add(1, std::memory_order_seq_cst); }
+        BlockScope(const BlockScope&) = delete;
+        BlockScope& operator=(const BlockScope&) = delete;
+        std::atomic<std::uint32_t>& seq_;
+    };
+    friend struct OutputEngineTestAccess;  // block-in-flight seam for tests
+
     SourceVariant slot_;
     gen::RampedGain master_;
     std::array<gen::RampedGain, static_cast<std::size_t>(kMaxChannels)> outputGates_;
@@ -88,6 +100,7 @@ private:
 
     std::atomic<bool> publishedIdle_{true};
     std::atomic<bool> armed_{false};
+    std::atomic<std::uint32_t> blockSeq_{0};
     std::atomic<std::uint64_t> renderedSamples_{0};
     std::atomic<std::uint64_t> outputEpoch_{0};
     std::atomic<std::uint64_t> slotEpoch_{0};
