@@ -4,6 +4,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <optional>
+#include <span>
+#include <string>
+#include <vector>
+
 using namespace rta::trace;
 
 namespace {
@@ -337,4 +342,51 @@ TEST_CASE("a version-1 session still opens", "[codec]") {
     auto normalised = normalisePanes(back.panes);
     REQUIRE(normalised.size() == 1u);
     CHECK(normalised.front().view == kDefaultPaneView);
+}
+
+// Fable review D4 / I5: a blob header that matches its metadata but whose body
+// is short must be refused WITHOUT first allocating `pointCount` floats, and a
+// non-finite number in the index is a malformed field, not a value.
+TEST_CASE("a blob with a matching header and a short body is refused", "[codec]") {
+    auto t = Trace::make(sampleMeta(), std::vector<float>{1.f, 2.f, 3.f, 4.f, 5.f});
+    REQUIRE(t.has_value());
+    const auto full = encodeTraceBlob(*t);
+    std::optional<Trace> back = Trace::make(sampleMeta(), std::vector<float>(5, 9.f));
+    REQUIRE(back.has_value());
+    // Every proper prefix past the header, including a prefix that ends inside a float.
+    for (std::size_t len = 0; len < full.size(); ++len) {
+        const std::span<const std::byte> prefix(full.data(), len);
+        CHECK(decodeTraceBlob(prefix, sampleMeta(), back) == DecodeStatus::Malformed);
+    }
+    REQUIRE(back.has_value());
+    CHECK(back->field(Field::Magnitude)[0] == 9.f);
+}
+
+TEST_CASE("a huge fftSize with a tiny blob is refused without allocating it", "[codec]") {
+    CaptureMeta huge = sampleMeta();
+    huge.fftSize = 2147483646;  // pointCountFor() ~ 1.07e9 floats ~ 4 GB if resized first
+    std::vector<std::byte> blob;
+    const auto u32 = [&blob](std::uint32_t v) {
+        for (int i = 0; i < 4; ++i) blob.push_back(static_cast<std::byte>((v >> (8 * i)) & 0xFF));
+    };
+    for (char c : {'R', 'T', 'A', 'T'}) blob.push_back(static_cast<std::byte>(c));
+    u32(static_cast<std::uint32_t>(pointCountFor(huge.fftSize)));
+    u32(1u);  // magnitude bit
+    u32(static_cast<std::uint32_t>(huge.id.size()));
+    for (char c : huge.id) blob.push_back(static_cast<std::byte>(c));
+    std::optional<Trace> back;
+    CHECK(decodeTraceBlob(blob, huge, back) == DecodeStatus::Malformed);
+    CHECK_FALSE(back.has_value());
+}
+
+TEST_CASE("a non-finite number in the index is refused", "[codec]") {
+    SessionDocument back = sentinelDocument();
+    for (const char* bad : {"nan", "inf", "-inf"}) {
+        const std::string sr = std::string("schema=1\n[capture]\nsampleRate=") + bad + "\n";
+        const std::string cal = std::string("schema=1\n[capture]\ncalibrationOffsetDb=") + bad + "\n";
+        CHECK(decodeIndex(sr, back) == DecodeStatus::Malformed);
+        CHECK(decodeIndex(cal, back) == DecodeStatus::Malformed);
+    }
+    REQUIRE(back.captures.size() == 1u);
+    CHECK(back.captures.front().id == "SENTINEL");
 }

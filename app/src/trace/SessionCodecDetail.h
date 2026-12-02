@@ -11,9 +11,11 @@
 #pragma once
 
 #include <charconv>
+#include <cmath>
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <type_traits>
 
 namespace rta::trace::detail {
 
@@ -113,7 +115,12 @@ template <typename T>
 bool tryParse(std::string_view v, T& out) {
     if (v.empty()) return false;
     auto res = std::from_chars(v.data(), v.data() + v.size(), out);
-    return res.ec == std::errc() && res.ptr == v.data() + v.size();
+    if (res.ec != std::errc() || res.ptr != v.data() + v.size()) return false;
+    // from_chars accepts "nan" / "inf"; no field in this format may be one.
+    if constexpr (std::is_floating_point_v<T>) {
+        if (!std::isfinite(out)) return false;
+    }
+    return true;
 }
 
 }  // namespace rta::trace::detail
