@@ -297,11 +297,7 @@ private:
     /// is what makes the two halves of T11 both true from the same drain.
     void drainPaired(int refChannel, const RoutingPlan& plan);
     void drainRole(rta::platform::ChannelRole role, bool isReference);
-    /// Fable review D3: drains (and SPL-feeds) every channel the callback
-    /// writes -- role other than Unused -- that no analyser consumes: an
-    /// unpaired MEAS/REF, or a second MEAS/REF on the plain RTA path. Left
-    /// alone its ring fills in ~1.4 s and every refused block raises
-    /// `totalDrops()`, which SWEEP/LOCATE read as "the machine is too slow".
+    /// Fable review D3: see its definition (AnalysisThreadLoop.cpp).
     void drainOrphans(const RoutingPlan& plan);
     /// W0-D: feeds `channel`'s ALREADY-PEEKED scratch to the SPL session and
     /// republishes that channel's counters. Never a second read of the ring

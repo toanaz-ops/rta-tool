@@ -71,6 +71,11 @@ void AnalysisThread::runBody() {
     }
 }
 
+// Fable review D3: drains (and SPL-feeds) every channel the callback writes --
+// role other than Unused -- that no analyser consumes: an unpaired MEAS/REF, or
+// a second MEAS/REF on the plain RTA path. Left alone its ring fills in ~1.4 s
+// and every refused block raises `totalDrops()`, which SWEEP/LOCATE read as
+// "the machine is too slow".
 void AnalysisThread::drainOrphans(const RoutingPlan& plan) {
     using rta::platform::ChannelRole;
     using rta::platform::kMaxChannels;
