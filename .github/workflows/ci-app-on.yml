@@ -32,7 +32,7 @@
 #
 # Triggers: every push to main runs this job. A pull request runs it
 # UNLESS every changed file is one the ON build cannot see: Python tools,
-# their fixtures, docs, memory, or Markdown (owner decision 2026-09-26: the
+# their fixtures, docs, or Markdown (owner decision 2026-09-26: the
 # ~20-29 min job ran on tools-only and docs-only PRs for no information --
 # docs/GIT-WORKFLOW.md "Rebuild what the change could have changed").
 # `paths-ignore` skips the workflow only when ALL changed paths match, so
@@ -87,11 +87,9 @@ on:
     paths-ignore:
       - '**/*.md'
       - 'docs/**'
-      - 'memory/**'
   pull_request:
     paths-ignore:
       - 'docs/**'
-      - 'memory/**'
       - '**/*.md'
       - 'tools/**/*.py'
       - 'tools/test_fixtures/**'

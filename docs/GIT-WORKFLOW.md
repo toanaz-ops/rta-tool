@@ -116,7 +116,7 @@ matter most, in the order a verifier reads them:
 
 `gh pr merge <n> --merge` (a merge commit, not squash). The lane's small commits
 are the audit trail the handoffs cite by hash (`7756da9..6940f92`); squashing
-would orphan every hash in `docs/HANDOFF.md`. Rebase-merge is also acceptable
+would orphan every hash in the internal handoffs. Rebase-merge is also acceptable
 when the branch is linear and the hashes were never cited.
 
 After merge, in the primary checkout:
@@ -136,8 +136,7 @@ consequences that earlier text in this repo may still contradict:
 
 - **Actions minutes on standard GitHub-hosted runners are free** for a public
   repository. A "2000 min/month quota" or "billing-blocked" claim is stale;
-  re-run the command above before citing one
-  (`memory/a-blocker-in-the-queue-has-a-date-too.md`).
+  re-run the command above before citing one.
 - **Branch protection is now available**. While the repo was private on the
   free plan, it returned HTTP 403. Nobody has enabled it yet, so the gate is
   still procedural: the orchestrator does not run `gh pr merge` on a red or
@@ -154,8 +153,7 @@ to skip:
 ## Verification before merge — the review loop (revised 2026-09-26)
 
 The PR replaces the local merge, not the verifier. The owner set this loop on
-2026-09-25/26 after L6a; the reasoning is in
-`memory/merge-when-no-high-or-medium-remains.md`.
+2026-09-25/26 after L6a.
 
 1. **The builder self-checks before opening the PR**:
    - Warnings are counted with CI's pattern `warning( [A-Z]+[0-9]+)?:`, never
@@ -226,19 +224,19 @@ noticed until the round was already spent.
   `app/src/view/`, `app/src/dev/`, `app/tests_juce/`, `platform/`, `ui/`, or
   any file listed in the `rtatool` source lists. The Windows ON CI job covers
   the rest. That job itself is skipped for a PR whose every changed file is
-  under `docs/`, `memory/`, `*.md`, `tools/**/*.py` or `tools/test_fixtures/`
+  under `docs/`, `*.md`, `tools/**/*.py` or `tools/test_fixtures/`
   (`paths-ignore` in `ci-app-on.yml`). Pushes to `main` always run it.
 - **The forced atomic fallback** (`-DRTA_FORCE_ATOMIC_SHARED_PTR_FALLBACK=ON`)
   only when the diff touches `AtomicSharedPtr`, `Snapshot` publication, or
   any file matching `no_std_atomic_over_shared_ptr`'s scan.
 - **A verifier reuses the builder's build directories** for anything it does
   not mutate, and builds fresh only where it mutates. A name-only diff decides
-  which of these applies (`memory/reverify-what-the-change-could-have-changed.md`).
+  which of these applies.
 - The full three-config rebuild runs once, before the lane closes.
 
 ## Handoffs still name commits, now on GitHub
 
-`docs/HANDOFF.md` and the shared handoffs keep citing commit hashes and tallies.
+The internal handoffs (outside this public repository) keep citing commit hashes and tallies.
 Add the PR number next to the merge commit (`merged PR #12 at <sha>`), so the
 next session can open the PR and read the verifier's comment instead of
 re-deriving it.
