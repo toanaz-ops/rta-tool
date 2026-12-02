@@ -38,7 +38,10 @@ label it as such if you add one.
 
 ## Real-time safety in `app/`
 
-The audio callback copies into a lock-free ring buffer and does nothing else.
+The audio callback does exactly three things (`AudioIo.h`): `ScopedNoDenormals`,
+one `CaptureBus::pushFromCallback` (a copy into a lock-free ring buffer), and one
+`OutputEngine::render` (the L7-OUT generator source plus its gate, into the routed
+outputs). Nothing else.
 No allocation, no locks, no file I/O, no FFT. Analysis runs on its own thread and
 publishes immutable snapshots by atomic pointer swap. Breaking this produces
 dropouts at a live show, which is the exact situation this tool exists for.
