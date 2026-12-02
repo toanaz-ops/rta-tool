@@ -240,6 +240,9 @@ catch_discover_tests(rtatool_view_tests TEST_PREFIX "view/")
 # app/tests/test_routing_plan.cpp.
 add_executable(rtatool_routing_live_tests
     test_routing_live.cpp
+    # test_analysis_thread_orphans.cpp: Fable review D1 (prepare() shrinking
+    # channels mid-drain) and D3 (role with no consumer must not raise drops).
+    test_analysis_thread_orphans.cpp
     # test_delay_locate.cpp: lane L7-DELAY task F2 (record docs/dsp/
     # 2026-09-06-l7-auto-delay.md sec.11.2, sec.1.6, sec.8) -- the raw-capture
     # accumulator wired into drainPaired, and Apply's rebuild -- against the

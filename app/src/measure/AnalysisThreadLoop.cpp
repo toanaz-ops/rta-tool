@@ -5,6 +5,8 @@
 // docs/plans/2026-08-27-audioio-rta-impl-plan.md section 3.4.
 #include "measure/AnalysisThread.h"
 
+#include <algorithm>
+#include <array>
 #include <exception>
 #include <new>
 #include <stdexcept>
@@ -66,6 +68,45 @@ void AnalysisThread::runBody() {
         }
 
         publishIfDue();
+    }
+}
+
+void AnalysisThread::drainOrphans(const RoutingPlan& plan) {
+    using rta::platform::ChannelRole;
+    using rta::platform::kMaxChannels;
+
+    std::array<bool, static_cast<std::size_t>(kMaxChannels)> consumed{};
+    const auto mark = [&consumed](int channel) {
+        if (channel >= 0 && channel < kMaxChannels) consumed[static_cast<std::size_t>(channel)] = true;
+    };
+    if (plan.routes.empty()) {
+        // The plain RTA path: drainRole() takes only the FIRST of each role.
+        mark(bus_.config().firstChannelWithRole(ChannelRole::Measurement));
+        mark(bus_.config().firstChannelWithRole(ChannelRole::Reference));
+    } else {
+        for (const auto& route : plan.routes) {
+            mark(route.measurementChannel);
+            mark(route.referenceChannel);
+        }
+    }
+
+    const int channels = std::min(bus_.numChannels(), kMaxChannels);
+    for (int channel = 0; channel < channels; ++channel) {
+        if (consumed[static_cast<std::size_t>(channel)] ||
+            bus_.config().role(channel) == ChannelRole::Unused) {
+            continue;
+        }
+        auto* ring = bus_.ring(channel);
+        if (ring == nullptr) continue;
+        auto& scratch = channelScratch_[static_cast<std::size_t>(channel)];
+        const std::size_t hop = scratch.size();
+        if (hop == 0) continue;
+        const std::size_t hops = ring->availableToRead() / hop;
+        for (std::size_t i = 0; i < hops; ++i) {
+            if (threadShouldExit() || ring->peek(scratch) != hop) return;
+            ring->discard(hop);
+            feedSpl(channel);
+        }
     }
 }
 
