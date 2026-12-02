@@ -157,3 +157,9 @@ target_compile_definitions(rtatool_main_component_tests PRIVATE
 )
 
 catch_discover_tests(rtatool_main_component_tests TEST_PREFIX "main_component/")
+
+# --- Fable review 2026-12-02 D1/D3: AnalysisThread orphan drain + prepare() churn
+# Added to rtatool_routing_live_tests (defined in CMakeLists.txt) from here because
+# CMakeLists.txt is at its 400-line cap. Same real AnalysisThread/CaptureBus shape
+# as test_routing_live.cpp.
+target_sources(rtatool_routing_live_tests PRIVATE test_analysis_thread_orphans.cpp)

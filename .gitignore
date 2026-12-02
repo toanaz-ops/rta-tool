@@ -34,3 +34,6 @@ tools/feat-actions/
 .feat-drift-history.json
 shots/
 build-ci/
+
+# Local agent worktrees / settings
+.claude/

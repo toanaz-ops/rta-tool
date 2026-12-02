@@ -297,6 +297,8 @@ private:
     /// is what makes the two halves of T11 both true from the same drain.
     void drainPaired(int refChannel, const RoutingPlan& plan);
     void drainRole(rta::platform::ChannelRole role, bool isReference);
+    /// Fable review D3: see its definition (AnalysisThreadLoop.cpp).
+    void drainOrphans(const RoutingPlan& plan);
     /// W0-D: feeds `channel`'s ALREADY-PEEKED scratch to the SPL session and
     /// republishes that channel's counters. Never a second read of the ring
     /// (record §0 hazard 2: `rta::dsp::RingBuffer` has one `readIndex_` and

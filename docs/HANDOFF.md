@@ -1,7 +1,8 @@
 # HANDOFF — cho phiên tiếp theo
 
-*2026-08-28, cuối phiên orchestrator kế nhiệm. Đọc file này + `docs/reports/002`
-+ `docs/plans/MASTER-EXECUTION-PLAN.md` trước khi đọc bất kỳ dòng code nào.*
+*Mục mới nhất nằm NGAY DƯỚI dòng `---` này (hiện là 2026-11-10, H13); các mục cũ hơn xếp tiếp phía dưới.
+Đọc mục mới nhất + `docs/plans/MASTER-EXECUTION-PLAN.md` trước khi đọc bất kỳ dòng code nào.
+(Dòng đầu cũ "2026-08-28 ... `docs/reports/002`" là của phiên orchestrator kế nhiệm, đã lỗi thời.)*
 
 ---
 

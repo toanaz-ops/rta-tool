@@ -148,6 +148,7 @@ void AnalysisThread::drain() {
         // OTHER index its own published output, and is out of scope here).
         drainRole(rta::platform::ChannelRole::Measurement, false);
         drainRole(rta::platform::ChannelRole::Reference, true);
+        drainOrphans(plan);
         return;
     }
 
@@ -157,6 +158,7 @@ void AnalysisThread::drain() {
     for (int refChannel : plan.distinctReferences) {
         drainPaired(refChannel, plan);
     }
+    drainOrphans(plan);
 }
 
 void AnalysisThread::drainPaired(int refChannel, const RoutingPlan& plan) {
@@ -181,9 +183,20 @@ void AnalysisThread::drainPaired(int refChannel, const RoutingPlan& plan) {
     std::array<std::size_t, static_cast<std::size_t>(rta::platform::kMaxChannels) + 1> available{};
     std::size_t availableCount = 0;
     available[availableCount++] = refRing->availableToRead();
-    for (const auto& route : plan.routes) {
+    // Fable review D1: the ring pointers are fetched ONCE, here, and reused by
+    // the hop loop below. ring() turns nullptr the instant a prepare() on the
+    // device/message thread shrinks the channel count, and the rings
+    // themselves are permanent (CaptureBus.h), so a pointer held from here is
+    // still a valid object -- a fresh ring() call between two peeks of one hop
+    // could deref null. Indexed by route POSITION; a vanished ring holds the
+    // whole group back (availability 0).
+    std::array<decltype(bus_.ring(0)), static_cast<std::size_t>(rta::platform::kMaxChannels)>
+        measurementRings{};
+    for (std::size_t routeIndex = 0; routeIndex < plan.routes.size(); ++routeIndex) {
+        const auto& route = plan.routes[routeIndex];
         if (route.referenceChannel != refChannel) continue;
         auto* measurementRing = bus_.ring(route.measurementChannel);
+        measurementRings[routeIndex] = measurementRing;
         available[availableCount++] = measurementRing == nullptr ? 0 : measurementRing->availableToRead();
     }
     const std::size_t hops = pairedHopCount(
@@ -201,11 +214,13 @@ void AnalysisThread::drainPaired(int refChannel, const RoutingPlan& plan) {
         if (refRing->peek(refScratch) != hop) break;
 
         bool allPeeked = true;
-        for (const auto& route : plan.routes) {
+        for (std::size_t routeIndex = 0; routeIndex < plan.routes.size(); ++routeIndex) {
+            const auto& route = plan.routes[routeIndex];
             if (route.referenceChannel != refChannel) continue;
             auto& measurementScratch =
                 channelScratch_[static_cast<std::size_t>(route.measurementChannel)];
-            if (bus_.ring(route.measurementChannel)->peek(measurementScratch) != hop) {
+            if (measurementRings[routeIndex] == nullptr ||
+                measurementRings[routeIndex]->peek(measurementScratch) != hop) {
                 allPeeked = false;
                 break;
             }
@@ -216,7 +231,7 @@ void AnalysisThread::drainPaired(int refChannel, const RoutingPlan& plan) {
         for (std::size_t routeIndex = 0; routeIndex < plan.routes.size(); ++routeIndex) {
             const auto& route = plan.routes[routeIndex];
             if (route.referenceChannel != refChannel) continue;
-            bus_.ring(route.measurementChannel)->discard(hop);
+            measurementRings[routeIndex]->discard(hop);
 
             // THE SPL TAP, and its position is load-bearing. It sits ABOVE
             // the kMaxTransferFunctions check below, because for a route at

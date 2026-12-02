@@ -48,6 +48,9 @@ void appendFloats(std::vector<std::byte>& out, std::span<const float> values) {
 }
 
 bool readFloats(std::span<const std::byte>& in, std::size_t count, std::vector<float>& out) {
+    // Fable review D4: `count` comes from an on-disk fftSize; refuse before
+    // allocating when the blob cannot possibly hold that many floats.
+    if (in.size() / 4 < count) return false;
     out.resize(count);
     for (std::size_t i = 0; i < count; ++i) {
         std::uint32_t bits = 0;
